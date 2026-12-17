@@ -137,3 +137,19 @@ dist
 
 # SvelteKit build / generate output
 .svelte-kit
+
+/src/generated/prisma
+
+# AI assistant skills
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
+
+# Not-in-use / legacy scratch files
+*.NIU.*
+
+# OS files
+.DS_Store
+Thumbs.db
+
