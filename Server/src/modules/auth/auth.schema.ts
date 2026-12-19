@@ -2,7 +2,14 @@ import { z } from "zod";
 
 // Node's built-in list of valid IANA timezones (e.g., "Asia/Kolkata").
 // Adding "UTC" explicitly ensures it always passes even if a Node build only lists "Etc/UTC".
-const VALID_TIMEZONES = new Set([...Intl.supportedValuesOf("timeZone"), "UTC"]);
+function isValidTimezone(tz: string): boolean {
+    try {
+        Intl.DateTimeFormat(undefined, { timeZone: tz });
+        return true;
+    } catch {
+        return false;
+    }
+}
 
 export const signupSchema = z.object({
     username: z
@@ -30,8 +37,8 @@ export const signupSchema = z.object({
     timezone: z
         .string()
         .trim()
-        .default("UTC") // Zod 4 applies this when omitted OR explicitly `undefined`
-        .refine((tz) => VALID_TIMEZONES.has(tz), {
+        .default("UTC")
+        .refine(isValidTimezone, {
             error: "Invalid IANA timezone (e.g., Asia/Kolkata, UTC)",
         }),
 });

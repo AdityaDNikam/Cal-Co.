@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import { API_PREFIX, env } from "./constants.js";
 import { AppError } from "./utils/AppError.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import { profileRouter } from "./modules/profile/profile.routes.js";
 
 export const app: Express = express();
 
@@ -29,6 +30,7 @@ app.get(`${API_PREFIX}/health`, (_req: Request, res: Response) => {
 
 // 3. Feature Routes
 app.use(`${API_PREFIX}/auth`, authRouter);
+app.use(`${API_PREFIX}/me`, profileRouter);
 
 // 4. 404 Handler for Unknown Routes
 app.use((_req: Request, res: Response) => {
