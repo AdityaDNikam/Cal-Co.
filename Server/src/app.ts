@@ -3,6 +3,8 @@ import type { Express, Request, Response, NextFunction } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { API_PREFIX, env } from "./constants.js";
+import { AppError } from "./utils/AppError.js";
+import { authRouter } from "./modules/auth/auth.routes.js";
 
 export const app: Express = express();
 
@@ -10,13 +12,13 @@ export const app: Express = express();
 app.use(
   cors({
     origin: env.CLIENT_ORIGIN,
-    credentials: true, // Required for httpOnly refresh token cookies
+    credentials: true,
   })
 );
 app.use(express.json({ limit: "16kb" }));
 app.use(cookieParser());
 
-// 2. Health Check Route
+// 2. Health Check
 app.get(`${API_PREFIX}/health`, (_req: Request, res: Response) => {
   res.status(200).json({
     status: "ok",
@@ -25,7 +27,10 @@ app.get(`${API_PREFIX}/health`, (_req: Request, res: Response) => {
   });
 });
 
-// 3. 404 Handler for Unknown Routes
+// 3. Feature Routes
+app.use(`${API_PREFIX}/auth`, authRouter);
+
+// 4. 404 Handler for Unknown Routes
 app.use((_req: Request, res: Response) => {
   res.status(404).json({
     error: {
@@ -36,8 +41,20 @@ app.use((_req: Request, res: Response) => {
   });
 });
 
-// 4. Global Error Handler (Matches Cal.Co's standard error shape)
+// 5. Global Error Handler (Matches Cal.Co's standard error shape)
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  // Handle expected application errors (400, 401, 409, 429, etc.)
+  if (err instanceof AppError) {
+    res.status(err.statusCode).json({
+      error: {
+        code: err.code,
+        message: err.message,
+        details: err.details,
+      },
+    });
+    return;
+  }
+
   console.error("Unhandled error:", err);
 
   const message =
