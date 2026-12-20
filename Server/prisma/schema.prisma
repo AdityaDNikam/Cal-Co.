@@ -10,12 +10,17 @@ generator client {
 
 datasource db {
   provider   = "postgresql"
-  extensions = [citext]
+  // Enables Postgres extensions:
+  // - `citext`: case-insensitive email/username (already added in Step 2)
+  // - `pg_trgm`: trigram matching for fast fuzzy search on food names
+  extensions = [citext, pg_trgm]
 }
 
 // ------------------------------------------------------
 // ENUMS (Match the exact option codes from the API spec)
 // ------------------------------------------------------
+
+
 
 enum Gender {
   male
@@ -61,6 +66,18 @@ enum TargetSource {
   manual
 }
 
+enum MealType {
+  breakfast
+  lunch
+  dinner
+  snack
+}
+
+enum FoodLogSource {
+  manual
+  ai
+}
+
 // ------------------------------------------------------
 // MODELS (Accounts, Sessions, Profiles, Targets, Weight)
 // ------------------------------------------------------
@@ -73,6 +90,7 @@ model User {
   timezone     String   @default("UTC")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  
 
   // Relations (not columns in Postgres—used by Prisma for joins)
   refreshTokens  RefreshToken[]
@@ -82,6 +100,9 @@ model User {
   goals          Goal[]
   dailyTargets   DailyTarget[]
   bodyWeights    BodyWeight[]
+  foods     Food[]
+  foodLogs  FoodLog[]
+  waterLogs WaterLog[]
 
   @@map("users")
 }
@@ -177,4 +198,67 @@ model BodyWeight {
 
   @@id([userId, measuredOn])
   @@map("body_weights")
+}
+
+model Food {
+  id          String   @id @default(uuid()) @db.Uuid
+  // Nullable (`String?`): NULL means a shared catalogue food;
+  // a user UUID means a custom food created by that person.
+  createdBy   String?  @map("created_by") @db.Uuid
+  name        String
+  // Optional typical serving size in grams (e.g., 150g for one bowl of rice)
+  servingG    Decimal? @map("serving_g") @db.Decimal(7, 2)
+  kcal100g    Decimal  @map("kcal_100g") @db.Decimal(7, 2)
+  protein100g Decimal  @map("protein_100g") @db.Decimal(6, 2)
+  carbs100g   Decimal  @map("carbs_100g") @db.Decimal(6, 2)
+  fat100g     Decimal  @map("fat_100g") @db.Decimal(6, 2)
+
+  // If the creator deletes their account, their custom foods are removed too
+  creator  User?     @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  foodLogs FoodLog[]
+
+  // Creates Postgres's GIN trigram index on `name` for fast `ILIKE '%q%'` and similarity search.
+  // `raw("gin_trgm_ops")` passes the Postgres operator class name Prisma doesn't expose as a keyword.
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "foods_name_trgm")
+  @@map("foods")
+}
+
+model FoodLog {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  // Nullable (`String?`): user might log a custom meal directly without picking a catalogue food.
+  // `onDelete: SetNull` keeps the historical log intact even if the original food is deleted.
+  foodId    String?       @map("food_id") @db.Uuid
+  // Snapshot copy of name & macros at the time the meal was logged,
+  // so editing a catalogue food never rewrites someone's past days.
+  name      String
+  mealType  MealType      @map("meal_type")
+  loggedOn  DateTime      @map("logged_on") @db.Date
+  quantityG Decimal?      @map("quantity_g") @db.Decimal(7, 2)
+  calories  Decimal       @db.Decimal(7, 2)
+  proteinG  Decimal       @map("protein_g") @db.Decimal(6, 2)
+  carbsG    Decimal       @map("carbs_g") @db.Decimal(6, 2)
+  fatG      Decimal       @map("fat_g") @db.Decimal(6, 2)
+  source    FoodLogSource @default(manual)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food Food? @relation(fields: [foodId], references: [id], onDelete: SetNull)
+
+  // Composite index: makes "get all food logs for user X on date Y" fast
+  @@index([userId, loggedOn])
+  @@map("food_logs")
+}
+
+model WaterLog {
+  id       String   @id @default(uuid()) @db.Uuid
+  userId   String   @map("user_id") @db.Uuid
+  loggedOn DateTime @map("logged_on") @db.Date
+  amountMl Int      @map("amount_ml")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Composite index: speeds up daily and 7-day water totals for the dashboard
+  @@index([userId, loggedOn])
+  @@map("water_logs")
 }
