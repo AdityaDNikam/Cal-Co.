@@ -7,6 +7,9 @@ import { AppError } from "./utils/AppError.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { profileRouter } from "./modules/profile/profile.routes.js";
 import { foodsRouter } from "./modules/nutrition/foods.routes.js";
+import { foodLogsRouter } from "./modules/nutrition/foodLogs.routes.js";
+import { waterLogsRouter } from "./modules/nutrition/waterLogs.routes.js";
+import { dashboardRouter } from "./modules/dashboard/dashboard.routes.js";
 
 export const app: Express = express();
 
@@ -33,6 +36,9 @@ app.get(`${API_PREFIX}/health`, (_req: Request, res: Response) => {
 app.use(`${API_PREFIX}/auth`, authRouter);
 app.use(`${API_PREFIX}/me`, profileRouter);
 app.use(`${API_PREFIX}/foods`, foodsRouter);
+app.use(`${API_PREFIX}/food-logs`, foodLogsRouter);
+app.use(`${API_PREFIX}/water-logs`, waterLogsRouter);
+app.use(`${API_PREFIX}/dashboard`, dashboardRouter);
 
 // 4. 404 Handler for Unknown Routes
 app.use((_req: Request, res: Response) => {
