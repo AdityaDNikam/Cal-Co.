@@ -103,6 +103,7 @@ model User {
   foods     Food[]
   foodLogs  FoodLog[]
   waterLogs WaterLog[]
+  workouts  Workout[]
 
   @@map("users")
 }
@@ -261,4 +262,42 @@ model WaterLog {
   // Composite index: speeds up daily and 7-day water totals for the dashboard
   @@index([userId, loggedOn])
   @@map("water_logs")
+}
+
+// ------------------------------------------------------
+// MODELS (Workouts)
+// ------------------------------------------------------
+
+model Workout {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  performedOn DateTime @map("performed_on") @db.Date
+  title       String
+  durationMin Int?     @map("duration_min")
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sets WorkoutSet[]
+
+  // Fast lookups for date-range history and dashboard weekly counts
+  @@index([userId, performedOn])
+  @@map("workouts")
+}
+
+model WorkoutSet {
+  id           String   @id @default(uuid()) @db.Uuid
+  workoutId    String   @map("workout_id") @db.Uuid
+  exerciseName String   @map("exercise_name")
+  setOrder     Int      @map("set_order")
+  reps         Int
+  // Optional (`null` for bodyweight sets like pushups or pull-ups)
+  weightKg     Decimal? @map("weight_kg") @db.Decimal(6, 2)
+
+  // Deleting a workout automatically deletes all its sets
+  workout Workout @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+
+  // Speeds up loading sets in order (Set 1, Set 2, ...)
+  @@index([workoutId, setOrder])
+  @@map("workout_sets")
 }

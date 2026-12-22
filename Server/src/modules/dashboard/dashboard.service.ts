@@ -58,10 +58,16 @@ export async function getDashboardSummary(userId: string, dateStr?: string) {
   const currentWeekStart = addDays(targetDate, -6); // targetDate - 6 .. targetDate
   const prevWeekStart = addDays(targetDate, -13); // targetDate - 13 .. targetDate - 7
 
-  // Step 5: `Promise.all` runs these 4 independent Postgres queries at the same time
+  // Step 5: `Promise.all` runs these 6 independent Postgres queries at the same time
   // instead of waiting for each one to finish before starting the next.
-  const [groupedFoodRows, waterTodayAgg, latestWeightRow, foodLogDateRows] =
-    await Promise.all([
+  const [
+    groupedFoodRows,
+    waterTodayAgg,
+    latestWeightRow,
+    foodLogDateRows,
+    workoutsThisWeekCount,
+    workoutDateRows,
+  ] = await Promise.all([
       // Prisma `groupBy` compiles to SQL:
       // SELECT logged_on, SUM(calories), SUM(protein_g) FROM food_logs ... GROUP BY logged_on
       // Crucially, dates with NO logs do NOT appear in this result array.
@@ -111,6 +117,29 @@ export async function getDashboardSummary(userId: string, dateStr?: string) {
         distinct: ["loggedOn"],
         select: { loggedOn: true },
         orderBy: { loggedOn: "desc" },
+        take: 365,
+      }),
+
+      // Count workouts logged in the current 7-day window
+      prisma.workout.count({
+        where: {
+          userId,
+          performedOn: {
+            gte: currentWeekStart,
+            lte: targetDate,
+          },
+        },
+      }),
+
+      // Distinct workout dates for streak tracking
+      prisma.workout.findMany({
+        where: {
+          userId,
+          performedOn: { lte: targetDate },
+        },
+        distinct: ["performedOn"],
+        select: { performedOn: true },
+        orderBy: { performedOn: "desc" },
         take: 365,
       }),
     ]);
@@ -192,8 +221,9 @@ export async function getDashboardSummary(userId: string, dateStr?: string) {
   for (const row of foodLogDateRows) {
     activeDates.add(formatDateOnly(row.loggedOn));
   }
-  // TODO (Step 8B): Also add `workouts.performedOn` dates into `activeDates`
-  // and count rows in the current 7-day window for `workoutsThisWeek`.
+  for (const row of workoutDateRows) {
+    activeDates.add(formatDateOnly(row.performedOn));
+  }
 
   let streakCursor: Date | null = null;
   if (activeDates.has(formatDateOnly(targetDate))) {
@@ -229,7 +259,7 @@ export async function getDashboardSummary(userId: string, dateStr?: string) {
     },
     stats: {
       streakDays,
-      workoutsThisWeek: 0, // TODO (Step 8B): wire to `workouts` table
+      workoutsThisWeek: workoutsThisWeekCount,
       waterTodayMl: waterTodayAgg._sum.amountMl ?? 0,
       latestWeightKg: latestWeightRow ? Number(latestWeightRow.weightKg) : null,
     },

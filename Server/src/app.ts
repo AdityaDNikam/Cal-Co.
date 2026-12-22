@@ -10,6 +10,8 @@ import { foodsRouter } from "./modules/nutrition/foods.routes.js";
 import { foodLogsRouter } from "./modules/nutrition/foodLogs.routes.js";
 import { waterLogsRouter } from "./modules/nutrition/waterLogs.routes.js";
 import { dashboardRouter } from "./modules/dashboard/dashboard.routes.js";
+import { weightsRouter } from "./modules/weights/weights.routes.js";
+import { workoutsRouter } from "./modules/workouts/workout.routes.js";
 
 export const app: Express = express();
 
@@ -39,6 +41,8 @@ app.use(`${API_PREFIX}/foods`, foodsRouter);
 app.use(`${API_PREFIX}/food-logs`, foodLogsRouter);
 app.use(`${API_PREFIX}/water-logs`, waterLogsRouter);
 app.use(`${API_PREFIX}/dashboard`, dashboardRouter);
+app.use(`${API_PREFIX}/weights`, weightsRouter);
+app.use(`${API_PREFIX}/workouts`, workoutsRouter);
 
 // 4. 404 Handler for Unknown Routes
 app.use((_req: Request, res: Response) => {
