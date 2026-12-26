@@ -17,6 +17,8 @@ export const env = {
     JWT_ACCESS_SECRET: requireEnv("JWT_ACCESS_SECRET"),
     JWT_REFRESH_SECRET: requireEnv("JWT_REFRESH_SECRET"),
     CLIENT_ORIGIN: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+    AI_SERVICE_URL: process.env.AI_SERVICE_URL || "http://127.0.0.1:8001",
+    INTERNAL_SECRET: requireEnv("INTERNAL_SECRET"),
 } as const;
 
 export const API_PREFIX = "/api/v1";
