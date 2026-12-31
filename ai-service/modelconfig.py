@@ -1,0 +1,2 @@
+embedding_model = "gemini-embedding-2" 
+responce_model = "gemini-3.5-flash-lite"
